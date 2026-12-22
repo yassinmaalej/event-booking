@@ -2,7 +2,6 @@
 package tn.iit.eventbooking.bookingservice.service;
 
 import feign.FeignException;
-
 import tn.iit.eventbooking.bookingservice.client.EventClient;
 import tn.iit.eventbooking.bookingservice.client.UserClient;
 import tn.iit.eventbooking.bookingservice.dto.BookingMapper;
@@ -14,7 +13,6 @@ import tn.iit.eventbooking.bookingservice.exception.InvalidEventException;
 import tn.iit.eventbooking.bookingservice.exception.InvalidUserException;
 import tn.iit.eventbooking.bookingservice.exception.ServiceUnavailableException;
 import tn.iit.eventbooking.bookingservice.repository.BookingRepository;
-
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -30,7 +28,6 @@ public class BookingService {
             BookingRepository bookingRepository,
             UserClient userClient,
             EventClient eventClient) {
-
         this.bookingRepository = bookingRepository;
         this.userClient = userClient;
         this.eventClient = eventClient;
@@ -38,42 +35,67 @@ public class BookingService {
 
     public BookingResponse createBooking(BookingRequest request) {
 
-        // 1. Check that the user exists
+        System.out.println("========== CREATE BOOKING REACHED ==========");
+
+        // 1. Check user
         try {
+            System.out.println("========== CALLING USER SERVICE ==========");
             userClient.getUserById(request.getUserId());
-        } catch (FeignException.NotFound exception) {
+            System.out.println("========== USER SERVICE RESPONSE RECEIVED ==========");
+
+        } catch (FeignException.NotFound e) {
             throw new InvalidUserException(request.getUserId());
-        } catch (FeignException exception) {
+
+        } catch (FeignException e) {
+            System.err.println("========== USER SERVICE ERROR ==========");
+            e.printStackTrace();
             throw new ServiceUnavailableException("User Service");
         }
 
-        // 2. Check that the event exists
+        // 2. Check event
         try {
+            System.out.println("========== CALLING EVENT SERVICE ==========");
             eventClient.getEventById(request.getEventId());
-        } catch (FeignException.NotFound exception) {
+            System.out.println("========== EVENT SERVICE RESPONSE RECEIVED ==========");
+
+        } catch (FeignException.NotFound e) {
             throw new InvalidEventException(request.getEventId());
-        } catch (FeignException exception) {
+
+        } catch (FeignException e) {
+            System.err.println("========== EVENT SERVICE ERROR ==========");
+            e.printStackTrace();
             throw new ServiceUnavailableException("Event Service");
         }
 
-        // 3. Reserve seats in Event Service
+        // 3. Reserve seats
         try {
+            System.out.println("========== CALLING SEAT RESERVATION ==========");
+
             eventClient.reserveSeats(
                     request.getEventId(),
                     request.getNumberOfSeats()
             );
-        } catch (FeignException.Conflict exception) {
-            throw exception;
-        } catch (FeignException.NotFound exception) {
+
+            System.out.println("========== SEATS RESERVED SUCCESSFULLY ==========");
+
+        } catch (FeignException.Conflict e) {
+            e.printStackTrace();
+            throw e;
+
+        } catch (FeignException.NotFound e) {
             throw new InvalidEventException(request.getEventId());
-        } catch (FeignException exception) {
+
+        } catch (FeignException e) {
+            System.err.println("========== SEAT RESERVATION ERROR ==========");
+            e.printStackTrace();
             throw new ServiceUnavailableException("Event Service");
         }
 
-        // 4. Save the booking locally
+        // 4. Save booking
         Booking booking = BookingMapper.toEntity(request);
-
         Booking savedBooking = bookingRepository.save(booking);
+
+        System.out.println("========== BOOKING SAVED ==========");
 
         return BookingMapper.toResponse(savedBooking);
     }
